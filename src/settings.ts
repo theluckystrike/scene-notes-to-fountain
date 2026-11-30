@@ -1,5 +1,5 @@
 import { PluginSettingTab, type Setting, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { DEFAULT_MAPPING } from './fountain';
 import { PRO_UI, isPro } from './pro';
 import type SceneNotesToFountainPlugin from './main';
@@ -74,7 +74,7 @@ export class SceneNotesToFountainSettingTab extends PluginSettingTab {
 		const pro = isPro();
 		const lock = pro ? '' : ' Without Pro, the plugin ignores this value and uses the default.';
 		return [
-			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'scene-notes-to-fountain', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 			{
 				type: 'group',
 				heading: 'Property mappings and output (Pro)',
