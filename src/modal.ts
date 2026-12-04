@@ -151,7 +151,7 @@ export class ExportModal extends Modal {
 		const list = el.createDiv({ cls: 'snf-notes' });
 		if (!this.order.length) list.createEl('p', { text: 'This folder has no Markdown notes.', cls: 'snf-empty' });
 		this.order.forEach((path, i) => {
-			const name = path.split('/').pop()!.replace(/\.md$/, '');
+			const name = path.split(/[\\/]/).pop()!.replace(/\.md$/i, '');
 			new Setting(list)
 				.setName(name)
 				.setClass('snf-note')

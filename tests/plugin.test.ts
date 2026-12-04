@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from 'obsidian-test-mocks/obsidian';
 import SceneNotesToFountainPlugin from '../src/main';
+import { cleanFileName, firstPlainParagraph, freePath, move } from '../src/fountain';
 import { PRO_UI, SPONSORS, bindPro, isPro, onProChange, resetPro } from '../src/pro';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../src/settings';
 import manifest from '../manifest.json';
@@ -186,5 +187,52 @@ describe('pro facade', () => {
 	it('the sponsor terms match product.yaml', () => {
 		expect(SPONSORS).toMatchObject({ clientId: 'Ov23lic5UPGPZqhBlBGg', sponsorLogin: 'theluckystrike', minMonthlyUsd: 5, oneTimeUsd: 15, scope: 'read:user' });
 		expect(PRO_UI.priceText).toBe('Sponsor $29 once or $9 a month. When you have paid $29 in total, Pro stays on.');
+	});
+});
+
+describe('defensive edge cases', () => {
+	it('firstPlainParagraph handles UTF-8 BOM, CRLF, YAML dot terminator, and non-string input', () => {
+		expect(firstPlainParagraph('\uFEFF---\r\nslugline: INT. LAB\r\n...\r\n# Heading\r\n\r\nAda opens the vault.\r\n')).toBe('Ada opens the vault.');
+		expect(firstPlainParagraph('\uFEFF# Only heading\r\n\r\nSecond line.')).toBe('Second line.');
+		expect(firstPlainParagraph('')).toBe('');
+		expect(firstPlainParagraph(null as never)).toBe('');
+	});
+
+	it('makePlan parses notes with UTF-8 BOM and CRLF frontmatter', async () => {
+		const { plugin } = await setup({ 'Script/Bom.md': '\uFEFF---\r\nslugline: INT. VAULT - NIGHT\r\nsynopsis: Quiet room.\r\n---\r\nBody.\r\n' });
+		const sp = await plugin.makePlan(['Script/Bom.md']);
+		expect(sp.plan.errors).toEqual([]);
+		expect(sp.plan.text).toBe('.INT. VAULT - NIGHT\n\n= Quiet room.\n');
+	});
+
+	it('move ignores NaN and non-integer indices', () => {
+		expect(move(['a', 'b', 'c'], Number.NaN, 1)).toEqual(['a', 'b', 'c']);
+		expect(move(['a', 'b', 'c'], 1.5, -1)).toEqual(['a', 'b', 'c']);
+	});
+
+	it('cleanFileName and freePath handle Windows backslashes, BOM, trailing dots, and non-string input', () => {
+		expect(cleanFileName(null as never)).toBe('Outline');
+		expect(cleanFileName('\uFEFFDraft...')).toBe('Draft');
+		expect(freePath('Script\\Act 1\\', 'Scene...', () => false)).toBe('Script/Act 1/Scene.fountain');
+	});
+
+	it('normalizeSettings converts Windows backslashes in outputFolder and groups', () => {
+		expect(normalizeSettings({
+			outputFolder: '\\Out\\Drafts\\',
+			groups: [{ name: 'Act 1', folder: 'Script\\Part 1\\', paths: ['Script/A.md', ''] }],
+		})).toMatchObject({
+			outputFolder: 'Out/Drafts',
+			groups: [{ name: 'Act 1', folder: 'Script/Part 1', paths: ['Script/A.md'] }],
+		});
+	});
+
+	it('onunload closes the active export modal and clears Pro state', async () => {
+		const { plugin } = await setup();
+		bindPro(fakeManager(true) as never);
+		const modal = plugin.openExport('Script');
+		const closeSpy = vi.spyOn(modal, 'close');
+		plugin.onunload();
+		expect(closeSpy).toHaveBeenCalledOnce();
+		expect(isPro()).toBe(false);
 	});
 });

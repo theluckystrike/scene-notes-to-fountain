@@ -24,8 +24,11 @@ export default class SceneNotesToFountainPlugin extends Plugin {
 	/** GitHub Sponsors Pro state. Created in onload; null before that. */
 	pro: SponsorsManager | null = null;
 	private settingTab: SceneNotesToFountainSettingTab | null = null;
+	private activeModal: ExportModal | null = null;
+	private stopped = false;
 
 	async onload(): Promise<void> {
+		this.stopped = false;
 		// First: "What's new" reads its state before the settings load (packages/hello). It does not wait.
 		setupHello(this, WHATS_NEW);
 		await this.loadSettings();
@@ -51,12 +54,20 @@ export default class SceneNotesToFountainPlugin extends Plugin {
 			callback: () => void this.exportGroups(),
 		});
 		this.app.workspace.onLayoutReady(() => {
+			if (this.stopped) return;
 			void pro.refresh();
-			this.registerInterval(window.setInterval(() => void pro.refresh(), PRO_TICK_MS));
+			this.registerInterval(window.setInterval(() => {
+				if (!this.stopped) void pro.refresh();
+			}, PRO_TICK_MS));
 		});
 	}
 
 	onunload(): void {
+		this.stopped = true;
+		this.activeModal?.close();
+		this.activeModal = null;
+		this.settingTab = null;
+		this.pro = null;
 		resetPro();
 	}
 
@@ -71,7 +82,9 @@ export default class SceneNotesToFountainPlugin extends Plugin {
 	/** Opens the export window for a folder: the given one, the folder of the active note, or the vault root. */
 	openExport(folder?: string): ExportModal {
 		const active = this.app.workspace.getActiveFile();
+		this.activeModal?.close();
 		const modal = new ExportModal(this, folder ?? active?.parent?.path ?? '/');
+		this.activeModal = modal;
 		modal.open();
 		return modal;
 	}
@@ -114,7 +127,8 @@ export default class SceneNotesToFountainPlugin extends Plugin {
 			}
 			const text = await this.app.vault.read(file);
 			texts[path] = text;
-			const info = getFrontMatterInfo(text);
+			const cleanText = text.replace(/^\uFEFF/, '');
+			const info = getFrontMatterInfo(cleanText);
 			let frontmatter: Record<string, unknown> | null = null;
 			if (info.exists) {
 				try {
@@ -125,7 +139,7 @@ export default class SceneNotesToFountainPlugin extends Plugin {
 					continue;
 				}
 			}
-			inputs.push({ path, title: file.basename, frontmatter, body: text.slice(info.contentStart) });
+			inputs.push({ path, title: file.basename, frontmatter, body: cleanText.slice(info.contentStart) });
 		}
 		return { inputs, texts, errors };
 	}

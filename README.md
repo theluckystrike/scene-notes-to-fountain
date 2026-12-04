@@ -22,7 +22,7 @@ Each note has a Move up and a Move down button. The order in the list is the ord
 
 ### Scene headings and synopses from properties
 
-For each note, the plugin reads two text properties:
+For each note, the plugin reads two text properties.
 
 - `slugline` gives the scene heading, for example `INT. LAB - DAY`.
 - `synopsis` gives the synopsis. Each nonempty line becomes one synopsis line.
@@ -45,7 +45,7 @@ Select Preview to see the outline, then Save to write a new `.fountain` file nex
 
 ### Checks before save
 
-The plugin stops the export and shows one line for each note that has a problem:
+The plugin stops the export and shows one line for each note that has a problem.
 
 - A `slugline` or `synopsis` property that is not text, for example a YAML list. The plugin does not convert the list to text.
 - A heading with a line break.

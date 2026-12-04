@@ -81,11 +81,12 @@ const HTML_TAG_LINE = /^\s{0,3}(?:<[A-Za-z][\w-]*(?:\s[^<>]*)?\/?>|<\/[A-Za-z][\
  * block quotes, tables, HTML and Obsidian comments, math blocks and thematic breaks. Returns "" when there is none.
  */
 export function firstPlainParagraph(body: string): string {
-	const lines = body.replace(/\r\n?/g, '\n').split('\n');
+	if (typeof body !== 'string' || !body) return '';
+	const lines = body.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
 	let i = 0;
 	// A frontmatter block that is still in the text.
 	if (lines[0] === '---') {
-		const end = lines.indexOf('---', 1);
+		const end = lines.findIndex((l, idx) => idx > 0 && (l === '---' || l === '...'));
 		if (end > 0) i = end + 1;
 	}
 	let fence: string | null = null;
@@ -158,15 +159,17 @@ export function noteToScene(note: NoteInput, mapping: Mapping = DEFAULT_MAPPING)
 	if (rawSynopsis !== undefined && rawSynopsis !== null && typeof rawSynopsis !== 'string')
 		return err(`The property "${mapping.synopsis}" is ${typeName(rawSynopsis)}. It must be text.`);
 
-	const fromProp = typeof rawHeading === 'string' && rawHeading.trim() !== '';
-	const heading = fromProp ? rawHeading.trim() : note.title;
+	const cleanedHeading = typeof rawHeading === 'string' ? rawHeading.replace(/^\uFEFF/, '').trim() : '';
+	const fromProp = cleanedHeading !== '';
+	const heading = fromProp ? cleanedHeading : note.title.replace(/^\uFEFF/, '').trim();
 	const hp = headingProblem(heading);
 	if (hp) return err(`Unsupported text: ${hp} (${fromProp ? `property "${mapping.slugline}"` : 'file name'}).`);
 
 	let synopsis: string[];
 	let synopsisFrom: Scene['synopsisFrom'];
-	if (typeof rawSynopsis === 'string' && rawSynopsis.trim() !== '') {
-		synopsis = rawSynopsis
+	const cleanedSynopsis = typeof rawSynopsis === 'string' ? rawSynopsis.replace(/^\uFEFF/, '') : '';
+	if (cleanedSynopsis.trim() !== '') {
+		synopsis = cleanedSynopsis
 			.replace(/\r\n?/g, '\n')
 			.split('\n')
 			.map((l) => l.trim())
@@ -206,25 +209,29 @@ export function buildPlan(notes: NoteInput[], mapping: Mapping = DEFAULT_MAPPING
 export function move<T>(items: readonly T[], i: number, dir: -1 | 1): T[] {
 	const out = [...items];
 	const j = i + dir;
-	if (i < 0 || i >= out.length || j < 0 || j >= out.length) return out;
+	if (!Number.isInteger(i) || i < 0 || i >= out.length || j < 0 || j >= out.length) return out;
 	[out[i], out[j]] = [out[j]!, out[i]!];
 	return out;
 }
 
 /** A file name without characters that Obsidian or the file system refuse. Empty input gives "Outline". */
 export function cleanFileName(name: string): string {
+	if (typeof name !== 'string') return 'Outline';
 	const s = name
+		.replace(/^\uFEFF/, '')
 		.replace(/\.fountain$/i, '')
 		.replace(/[\\/:*?"<>|#^[\]\r\n]/g, ' ')
 		.replace(/\s+/g, ' ')
 		.trim()
-		.replace(/^\.+/, '');
+		.replace(/^\.+|\.+$/g, '')
+		.trim();
 	return s || 'Outline';
 }
 
 /** "<folder>/<name>.fountain", or "<name> 2.fountain" and up when that path exists. */
 export function freePath(folder: string, name: string, exists: (path: string) => boolean): string {
-	const dir = folder && folder !== '/' ? `${folder.replace(/\/+$/, '')}/` : '';
+	const cleanFolder = typeof folder === 'string' ? folder.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '') : '';
+	const dir = cleanFolder ? `${cleanFolder}/` : '';
 	const base = `${dir}${cleanFileName(name)}`;
 	let path = `${base}.fountain`;
 	for (let n = 2; exists(path); n++) path = `${base} ${n}.fountain`;

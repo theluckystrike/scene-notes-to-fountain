@@ -42,7 +42,8 @@ function normalizeGroup(g: unknown): NoteGroup | null {
 	if (!g || typeof g !== 'object') return null;
 	const o = g as Partial<NoteGroup>;
 	if (typeof o.name !== 'string' || !o.name.trim() || typeof o.folder !== 'string' || !Array.isArray(o.paths)) return null;
-	return { name: o.name.trim(), folder: o.folder, paths: o.paths.filter((p): p is string => typeof p === 'string') };
+	const folder = o.folder.replace(/^\uFEFF/, '').trim().replace(/\\/g, '/');
+	return { name: o.name.trim(), folder: folder === '/' ? '/' : folder.replace(/^\/+|\/+$/g, ''), paths: o.paths.filter((p): p is string => typeof p === 'string' && p.trim() !== '') };
 }
 
 /** Fills gaps and drops bad values from saved data, so old or hand-edited data.json never breaks the plugin. */
@@ -51,7 +52,7 @@ export function normalizeSettings(saved: Partial<SceneNotesToFountainSettings> |
 	return {
 		sluglineProperty: text(s.sluglineProperty, DEFAULT_SETTINGS.sluglineProperty),
 		synopsisProperty: text(s.synopsisProperty, DEFAULT_SETTINGS.synopsisProperty),
-		outputFolder: typeof s.outputFolder === 'string' ? s.outputFolder.trim().replace(/^\/+|\/+$/g, '') : '',
+		outputFolder: typeof s.outputFolder === 'string' ? s.outputFolder.replace(/^\uFEFF/, '').trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '') : '',
 		fileName: text(s.fileName, DEFAULT_SETTINGS.fileName),
 		groups: Array.isArray(s.groups) ? s.groups.map(normalizeGroup).filter((g): g is NoteGroup => g !== null) : [],
 	};
