@@ -75,7 +75,24 @@ export class SceneNotesToFountainSettingTab extends PluginSettingTab {
 		const pro = isPro();
 		const lock = pro ? '' : ' Without Pro, the plugin ignores this value and uses the default.';
 		return [
-			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'scene-notes-to-fountain', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{
+				name: 'Pro catalog value',
+				visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch',
+				render: (setting: Setting) => {
+					setting.settingEl.empty();
+					renderProValueCard(setting.settingEl, {
+						pluginId: 'scene-notes-to-fountain',
+						surface: 'settings',
+						detail: PRO_UI.proSummary,
+						proFeatures: [
+							'Map custom scene heading and synopsis note properties',
+							'Set a custom output folder and .fountain file name',
+							'Save and re-export ordered note groups from any folder',
+						],
+					});
+				},
+			},
+			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 			{
 				type: 'group',
 				heading: 'Property mappings and output (Pro)',
